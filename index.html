@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#173f35">
+<meta name="description" content="مصروفي - تطبيق بسيط لتسجيل المصاريف بالدينار التونسي">
+<link rel="manifest" href="manifest.json">
+<title>مصروفي</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#17231f;background:#f3f6f4}
+*{box-sizing:border-box}body{margin:0;padding:16px;max-width:620px;margin-inline:auto}
+header{background:#173f35;color:white;border-radius:20px;padding:22px;margin:4px 0 18px}
+header small{color:#d5e9df}h1{font-size:25px;margin:0 0 20px}
+.total{font-size:34px;font-weight:800;margin:6px 0}.card{background:white;border-radius:18px;padding:17px;margin:12px 0;box-shadow:0 2px 12px #173f3510}
+h2{font-size:18px;margin:0 0 14px}
+label{display:block;font-size:14px;margin:12px 0 6px}
+input,select,button{width:100%;font:inherit;border-radius:12px;padding:13px;border:1px solid #d6dfda;background:white}
+button{border:0;background:#17634e;color:white;font-weight:700;margin-top:14px;cursor:pointer}
+button:disabled{opacity:.45}.row{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #edf1ee}
+.row:last-child{border-bottom:0}.desc{flex:1}.muted{color:#718078;font-size:12px}.money{font-weight:750;white-space:nowrap}
+.delete{width:auto;margin:0;padding:8px 11px;background:#fff0ee;color:#a52c22}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stat{background:#f2f7f4;padding:13px;border-radius:12px}.stat strong{display:block;font-size:20px;margin-top:5px}
+.empty{text-align:center;color:#718078;padding:22px 5px}
+footer{text-align:center;color:#718078;font-size:12px;padding:18px}
+</style>
+</head>
+<body>
+<header>
+  <h1>مصروفي</h1>
+  <small>تابع مصاريفك وتحكّم في ميزانيتك</small>
+  <div class="total" id="allTotal">0.000 د.ت</div>
+  <small>مجموع المصاريف المسجّلة</small>
+</header>
+
+<section class="card">
+<h2>ملخّص هذا الشهر</h2>
+<div class="stats">
+ <div class="stat"><span class="muted">مصاريف الشهر</span><strong id="monthTotal">0.000</strong><small>دينار تونسي</small></div>
+ <div class="stat"><span class="muted">عدد العمليات</span><strong id="monthCount">0</strong><small>عملية</small></div>
+</div>
+</section>
+
+<section class="card">
+<h2>إضافة مصروف</h2>
+<form id="expenseForm">
+<label for="title">اسم المصروف</label>
+<input id="title" maxlength="60" placeholder="مثلاً: قهوة، وقود، طعام" required>
+<label for="amount">المبلغ (د.ت)</label>
+<input id="amount" type="number" min="0.001" step="0.001" inputmode="decimal" placeholder="مثلاً 5.500" required>
+<label for="category">التصنيف</label>
+<select id="category">
+<option>أكل ومشروبات</option><option>نقل</option><option>فواتير</option><option>تسوق</option><option>صحة</option><option>أخرى</option>
+</select>
+<button type="submit">+ إضافة المصروف</button>
+</form>
+</section>
+
+<section class="card">
+<h2>سجل المصاريف</h2>
+<div id="list"></div>
+</section>
+<footer>مصروفي · بياناتك محفوظة محلياً على هذا الجهاز</footer>
+<script>
+const KEY='masroufi-expenses-v1';
+let expenses=[];
+try{expenses=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(expenses))expenses=[]}catch(e){expenses=[]}
+const fmt=n=>Number(n).toLocaleString('ar-TN',{minimumFractionDigits:3,maximumFractionDigits:3});
+function save(){localStorage.setItem(KEY,JSON.stringify(expenses));render()}
+function render(){
+ const now=new Date(), ym=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+ const monthly=expenses.filter(x=>String(x.date).startsWith(ym));
+ const sum=arr=>arr.reduce((s,x)=>s+Number(x.amount),0);
+ document.getElementById('allTotal').textContent=fmt(sum(expenses))+' د.ت';
+ document.getElementById('monthTotal').textContent=fmt(sum(monthly));
+ document.getElementById('monthCount').textContent=monthly.length;
+ const list=document.getElementById('list');list.replaceChildren();
+ if(!expenses.length){const p=document.createElement('div');p.className='empty';p.textContent='لا توجد مصاريف بعد. أضف أول مصروف لك.';list.append(p);return}
+ [...expenses].sort((a,b)=>b.created-a.created).forEach(x=>{
+  const row=document.createElement('div');row.className='row';
+  const desc=document.createElement('div');desc.className='desc';
+  const name=document.createElement('div');name.textContent=x.title;
+  const meta=document.createElement('div');meta.className='muted';meta.textContent=x.category+' · '+x.date;
+  desc.append(name,meta);
+  const money=document.createElement('div');money.className='money';money.textContent=fmt(x.amount)+' د.ت';
+  const del=document.createElement('button');del.className='delete';del.type='button';del.textContent='حذف';del.setAttribute('aria-label','حذف '+x.title);
+  del.addEventListener('click',()=>{if(confirm('هل تريد حذف هذا المصروف؟')){expenses=expenses.filter(y=>y.id!==x.id);save()}});
+  row.append(desc,money,del);list.append(row);
+ });
+}
+document.getElementById('expenseForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ const title=document.getElementById('title').value.trim(), amount=Number(document.getElementById('amount').value), category=document.getElementById('category').value;
+ if(!title||!Number.isFinite(amount)||amount<=0)return;
+ const d=new Date(), date=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+ expenses.push({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),title,amount,category,date,created:Date.now()});
+ save();e.target.reset();document.getElementById('title').focus();
+});
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))}
+render();
+</script>
+</body>
+</html>
